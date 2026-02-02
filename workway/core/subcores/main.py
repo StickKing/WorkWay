@@ -1,5 +1,5 @@
 """Module contain main page subcore."""
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence
 
 from lildb.enumcls import ResultFetch
 
@@ -94,22 +94,35 @@ class Main(BaseCore):
         }
         return map(lambda x: str(x), sorted(years)), months_dict
 
-    def get_works(self, month: str, year: str) -> list["WorkRow"]:
+    def get_works(
+        self,
+        month: str,
+        year: str,
+        work_ids: Sequence | None = None,
+    ) -> list["WorkRow"]:
         """Get works by year and month."""
-        stmt = "{} == '{}' AND {} == '{}' OR {} == '{}' AND {} == '{}' {}"
-        return self.db.work.select(
-            condition=stmt.format(
-                "substr(start_datetime, 1, 4)",
-                year,
-                "substr(start_datetime, 6, 2)",
-                month,
-                "substr(end_datetime, 1, 4)",
-                year,
-                "substr(end_datetime, 6, 2)",
-                month,
-                "ORDER BY end_datetime asc"
-            )
+        id_filter = (
+            " id IN (" + ", ".join(map(str, work_ids)) + ")"
+            if work_ids
+            else ""
         )
+
+        if id_filter:
+            return self.db.work.select(condition=id_filter)
+
+        stmt = "{} == '{}' AND {} == '{}' OR {} == '{}' AND {} == '{}'"
+        condition = stmt.format(
+            "substr(start_datetime, 1, 4)",
+            year,
+            "substr(start_datetime, 6, 2)",
+            month,
+            "substr(end_datetime, 1, 4)",
+            year,
+            "substr(end_datetime, 6, 2)",
+            month,
+            "ORDER BY end_datetime asc"
+        )
+        return self.db.work.select(condition=condition)
 
     def fetch_value_by_works(self, work: "WorkRow") -> float:
         """Fetch money value by work."""

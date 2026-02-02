@@ -1,6 +1,6 @@
 """Module contain main page."""
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence
 
 from flet import BorderRadius
 from flet import BottomSheet
@@ -15,6 +15,10 @@ from flet import Text
 from flet import TextThemeStyle
 from flet import colors
 from flet import dropdown
+from flet import Button
+from flet import Row
+from flet import FloatingActionButton
+from flet import ElevatedButton, MainAxisAlignment, FilledButton
 
 from .controls import WorkTile
 from .views import CreateWorkDayView
@@ -67,6 +71,13 @@ class MainPage(Column):
                     content=Column([
                         self.dropdown_year,
                         self.dropdown_month,
+                        Row([
+                            Text("Фильтры"),
+                            Button(
+                                "Скрыть",
+                                on_click=self._filter_hide_check_box
+                            ),
+                        ]),
                     ]),
                     bgcolor=colors.SURFACE_VARIANT,
                     border_radius=BorderRadius(
@@ -83,15 +94,76 @@ class MainPage(Column):
             ],
         )
 
-    def get_works(self) -> list[WorkTile]:
+    def _filter_hide_floating_action(self, event: ControlEvent) -> None:
+        """Filter on click method for floating action button."""
+        work_ids = {
+            work_tile.work.id
+            for work_tile in self.work_column.controls
+            if not work_tile.filter_checkbox.value
+        }
+        self.work_column.controls = self.get_works(work_ids=work_ids)
+        self.update()
+
+    def _filter_hide_floating_action_select_all(
+        self,
+        event: ControlEvent,
+    ) -> None:
+        """Select all work."""
+        for work_tile in self.work_column.controls:
+            work_tile.filter_checkbox.value = event.control.data
+        self.update()
+
+        if event.control.data:
+            event.control.data = False
+            event.control.text = "Снять выбор со всех"
+        else:
+            event.control.data = True
+            event.control.text = "Выбрать все"
+
+        event.control.update()
+
+    def _filter_hide_check_box(self, event: ControlEvent) -> None:
+        """Create hide check box and hide button."""
+        self.work_column.controls = self.get_works(is_filter=True)
+        self.main_view.floating_action_button = FloatingActionButton(
+            content=Row(
+                [
+                    ElevatedButton(
+                        "Выбрать все",
+                        on_click=self._filter_hide_floating_action_select_all,
+                        data=True,
+                    ),
+                    FilledButton(
+                        "Применить фильтр",
+                        on_click=self._filter_hide_floating_action,
+                    ),
+                ],
+                alignment=MainAxisAlignment.CENTER,
+            ),
+            width=500,
+            bgcolor=None
+            # "Применить фильтр",
+            # on_click=self._filter_hide_floating_action,
+        )
+        self.main_view.update()
+
+        self.update()
+
+    def get_works(
+        self,
+        *,
+        is_filter: bool = False,
+        work_ids: Sequence[int] | None = None,
+    ) -> list[WorkTile]:
         """Get works tile list."""
         works = []
         month_money_value = 0
         for work in self.core.get_works(
             self.dropdown_month.value,
             self.dropdown_year.value,
+            work_ids=work_ids,
         ):
-            works.append(WorkTile(self.core, work))
+            works.append(WorkTile(self.core, work, is_filter=is_filter))
             month_money_value += work.value
         month_money_value = round(month_money_value, 2)
         bottom_container = Container(
@@ -112,7 +184,8 @@ class MainPage(Column):
             ),
             # bgcolor=colors.SURFACE_VARIANT,
         )
-        works.append(bottom_container)
+        if is_filter is False:
+            works.append(bottom_container)
         return works
 
     def _load_filters(self, years: map, months: dict[str, str]) -> None:

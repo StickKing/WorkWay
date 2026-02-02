@@ -21,7 +21,7 @@ from flet import TextStyle
 from flet import TextThemeStyle
 from flet import alignment
 from flet import colors
-from flet import InputBorder
+from flet import InputBorder, Checkbox
 
 from workway.core.subcores.work import Сalculation
 from workway.gui.pages.common import AlertDialogInfo
@@ -37,9 +37,16 @@ if TYPE_CHECKING:
 class WorkTile(ListTile):
     """Work tile."""
 
-    def __init__(self, core: "Main", work: "WorkRow") -> None:
+    def __init__(
+        self,
+        core: "Main",
+        work: "WorkRow",
+        *,
+        is_filter: bool = False,
+    ) -> None:
         self.core = core
         self.work = work
+        self.is_filter = is_filter
 
         dt: str | None = None
         if work.start_dttm.date() == work.end_dttm.date():
@@ -53,19 +60,34 @@ class WorkTile(ListTile):
             size=16,
         )
 
+        title = Text(dt, style=TextStyle(size=14))
+        on_click = lambda e: self.page.open(  # noqa: E731
+            WorkInfoSheet(core, work),
+        )
+        self.filter_checkbox = Checkbox("Скрыть")
+        if is_filter:
+            title = Row([self.filter_checkbox, title])
+            on_click = self._filter_select_this
+
         super().__init__(
             leading=Text(
                 work.name[:15],
                 style=TextStyle(size=15),
                 width=100,
             ),
-            title=Text(dt, style=TextStyle(size=14)),
+            title=title,
             subtitle=Text(work.pretty_description),
             trailing=Text(f"+{work.pretify_money}", style=style),
-            on_click=lambda e: self.page.open(
-                WorkInfoSheet(core, work),
-            )
+            on_click=on_click,
         )
+
+    def _filter_select_this(self, event: ControlEvent) -> None:
+        """Select this item for filter."""
+        if self.filter_checkbox.value:
+            self.filter_checkbox.value = False
+        else:
+            self.filter_checkbox.value = True
+        self.update()
 
 
 class WorkInfoSheet(BottomSheet):
