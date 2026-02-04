@@ -3,7 +3,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from flet import Button, FloatingActionButton, ControlEvent, Column, ElevatedButton, FilledButton, MainAxisAlignment
+from flet import Button
+from flet import Colors
+from flet import Column
+from flet import ControlEvent
+from flet import CrossAxisAlignment
+from flet import FilledButton
+from flet import FilledTonalButton
+from flet import FloatingActionButton
+from flet import MainAxisAlignment
+
 
 if TYPE_CHECKING:
     from .page import MainPage
@@ -16,6 +25,7 @@ class HideFilter:
         "_page",
         "_control",
         "_previous_floating_action_button",
+        "used",
     )
 
     def __init__(self, page: MainPage) -> None:
@@ -26,6 +36,7 @@ class HideFilter:
             on_click=self._make_work_selected
         )
         self._previous_floating_action_button = None
+        self.used = False
 
     def get_control(self) -> Button:
         """Get filter control."""
@@ -33,32 +44,39 @@ class HideFilter:
 
     def _make_work_selected(self, event: ControlEvent) -> None:
         """Create hide check box and hide button."""
+        self.used = True
         self._page.work_column.controls = self._page.get_works(is_filter=True)
         self._previous_floating_action_button = (
             self._page.main_view.floating_action_button
         )
+        common_width = 160
+
         self._page.main_view.floating_action_button = FloatingActionButton(
             content=Column(
                 [
-                    ElevatedButton(
+                    FilledTonalButton(
                         "Выбрать все",
                         on_click=(
                             self._select_all_action
                         ),
                         data=True,
+                        width=common_width,
                     ),
                     FilledButton(
                         "Применить фильтр",
                         on_click=self._filter,
+                        width=common_width,
                     ),
                 ],
                 alignment=MainAxisAlignment.CENTER,
+                horizontal_alignment=CrossAxisAlignment.CENTER,
             ),
-            bgcolor=None,
-            width=200,
+            width=common_width,
+            bgcolor=f"{Colors.AMBER},0",
+            enable_feedback=False,
         )
-        self._page.main_view.update()
 
+        self._page.main_view.update()
         self._page.update()
 
     def _filter(self, event: ControlEvent) -> None:
@@ -77,9 +95,10 @@ class HideFilter:
         )
         # Control reset
         self._control.text = "Вернуть скрытые данные"
-        self._control.on_click = self._reset
+        self._control.on_click = self.reset
 
         self._page.update()
+        self._page.main_view.update()
 
     def _select_all_action(
         self,
@@ -99,10 +118,20 @@ class HideFilter:
 
         event.control.update()
 
-    def _reset(self, event: ControlEvent) -> None:
+    def reset(self, event: ControlEvent | None) -> None:
         """Reset filter."""
+        if self.used is False:
+            return
+
         self._page.work_column.controls = self._page.get_works()
         self._control.text = "Скрыть"
         self._control.on_click = self._make_work_selected
+        self.used = False
 
+        # Return floating action button
+        self._page.main_view.floating_action_button = (
+            self._previous_floating_action_button
+        )
+
+        self._page.main_view.update()
         self._page.update()

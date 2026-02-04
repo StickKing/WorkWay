@@ -87,6 +87,9 @@ class MainComponent(View):
     @content.setter
     def content(self, control: "Control") -> None:
         """Set new control."""
+        current_control = self.controls[0].content
+        if hasattr(current_control, "reset_page"):
+            current_control.reset_page()
         self.controls.clear()
         self.controls.append(SafeArea(control))
         self.update()

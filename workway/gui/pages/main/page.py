@@ -1,6 +1,7 @@
 """Module contain main page."""
 from datetime import datetime
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING
+from typing import Sequence
 
 from flet import BorderRadius
 from flet import BottomSheet
@@ -11,15 +12,15 @@ from flet import Dropdown
 from flet import ListTile
 from flet import Margin
 from flet import Padding
+from flet import Row
 from flet import Text
 from flet import TextThemeStyle
 from flet import colors
 from flet import dropdown
-from flet import Row
 
 from .controls import WorkTile
-from .views import CreateWorkDayView
 from .filters import HideFilter
+from .views import CreateWorkDayView
 
 
 if TYPE_CHECKING:
@@ -63,6 +64,8 @@ class MainPage(Column):
             bgcolor=colors.SURFACE_VARIANT,
         )
 
+        self._filters = (HideFilter(self),)
+
         super().__init__(
             controls=[
                 Container(
@@ -71,7 +74,10 @@ class MainPage(Column):
                         self.dropdown_month,
                         Row([
                             Text("Фильтры: "),
-                            HideFilter(self).get_control(),
+                            *[
+                                filter_.get_control()
+                                for filter_ in self._filters
+                            ],
                         ]),
                     ]),
                     bgcolor=colors.SURFACE_VARIANT,
@@ -151,8 +157,12 @@ class MainPage(Column):
         ]
         self.dropdown_month.value = month_key
 
-    def change_dropdowns(self, event: ControlEvent | CreateWorkDayView):
+    def change_dropdowns(
+        self,
+        event: ControlEvent | CreateWorkDayView,
+    ) -> None:
         """Reload works after change dropdowns."""
+        self.reset_secondary_filters()
         control = getattr(event, "control", event)
         if (
             isinstance(control, CreateWorkDayView) or
@@ -174,3 +184,12 @@ class MainPage(Column):
         """Open creting work day view."""
         self.page.views.append(CreateWorkDayView(self.core.work_maker))
         self.page.update()
+
+    def reset_secondary_filters(self) -> None:
+        """Reset secondary filters."""
+        for filter_ in self._filters:
+            filter_.reset(None)
+
+    def reset_page(self) -> None:
+        """Reset page."""
+        self.reset_secondary_filters()
